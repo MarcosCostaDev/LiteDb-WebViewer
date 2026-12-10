@@ -1,0 +1,64 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  PROJECT: src/LiteDb.WebViewer/LiteDb.WebViewer.csproj
+  PUBLISH_DIR: artifacts/publish
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Publish
+        run: dotnet publish "$PROJECT" -c Release -o "$PUBLISH_DIR"
+
+      - name: Prepare for GitHub Pages
+        shell: bash
+        run: |
+          site="$PUBLISH_DIR/wwwroot"
+          repo="${GITHUB_REPOSITORY#*/}"
+          owner="${GITHUB_REPOSITORY_OWNER}"
+          # User/organization sites (<owner>.github.io) are served from the root;
+          # project sites are served from /<repo>/.
+          if [ "${repo,,}" = "${owner,,}.github.io" ]; then base="/"; else base="/${repo}/"; fi
+          echo "Using base href $base"
+          sed -i "s|<base href=\"/\" */>|<base href=\"$base\" />|" "$site/index.html"
+          grep -q "<base href=\"$base\"" "$site/index.html"
+          # Deep links fall back to the app; disable Jekyll so _framework is served.
+          cp "$site/index.html" "$site/404.html"
+          touch "$site/.nojekyll"
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ env.PUBLISH_DIR }}/wwwroot
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

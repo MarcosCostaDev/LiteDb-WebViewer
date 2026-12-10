@@ -41,7 +41,7 @@ The real LiteDB engine runs inside the page. The database file never leaves the 
 
 ## Brand Commitments
 
-Name: "LiteDB Studio" (web). It continues the open-source LiteDB.Studio project (MIT); its icon set and SQL/JSON syntax definitions are carried over.
+Name: "LiteDB Studio" (web). It continues the open-source LiteDB.Studio project (MIT); its app icon, SQL keyword definitions (SQL-Mode.xshd) and page-dump debugger are carried over; toolbar and tree icons come from Fluent UI System Icons.
 
 ## Evidence on Hand
 

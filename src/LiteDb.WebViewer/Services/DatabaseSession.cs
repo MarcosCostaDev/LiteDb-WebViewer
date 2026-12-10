@@ -62,7 +62,42 @@ public sealed class DatabaseSession : IDisposable
             throw new DatabaseOpenException($"\"{fileName}\" is empty. Choose a LiteDB data file, or create a new database instead.");
         }
 
+        ValidateHeader(fileName, bytes);
+
         OpenCore(fileName, new TrackingMemoryStream(bytes), readOnly, null, 0);
+    }
+
+    private const int PageSize = 8192;
+    private const string HeaderInfo = "** This is a LiteDB file **";
+
+    /// <summary>
+    /// Checks the file before handing it to the engine: LiteDB initializes anything shorter than a
+    /// page as a new database, which would silently replace a wrong file with an empty one.
+    /// </summary>
+    private static void ValidateHeader(string fileName, byte[] bytes)
+    {
+        // Encrypted v5 files start with flag 1 followed by the salt; plain files start with page id 0.
+        if (bytes[0] == 1)
+        {
+            throw DatabaseOpenException.From(fileName, new PlatformNotSupportedException("encrypted"));
+        }
+
+        if (bytes.Length >= PageSize &&
+            System.Text.Encoding.UTF8.GetString(bytes, 32, HeaderInfo.Length) == HeaderInfo &&
+            bytes[32 + HeaderInfo.Length] == 8)
+        {
+            return;
+        }
+
+        var head = System.Text.Encoding.UTF8.GetString(bytes, 0, Math.Min(bytes.Length, 128));
+
+        if (head.Contains(HeaderInfo, StringComparison.Ordinal))
+        {
+            throw new DatabaseOpenException(
+                $"\"{fileName}\" is from an older LiteDB version (v4). Upgrade it with the desktop LiteDB Studio (connection option \"Upgrade\") first.");
+        }
+
+        throw new DatabaseOpenException($"\"{fileName}\" is not a LiteDB data file. It doesn't start with a LiteDB v5 header.");
     }
 
     /// <summary>Creates a new, empty database.</summary>
