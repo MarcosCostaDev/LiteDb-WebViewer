@@ -1,0 +1,118 @@
+.grid-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+
+.grid-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+}
+
+.limit-note {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    font-size: 12px;
+    color: var(--neutral-foreground-rest);
+    background: color-mix(in srgb, var(--warning, #f7630c) 10%, var(--neutral-layer-1));
+    border-bottom: 1px solid var(--neutral-stroke-divider-rest);
+}
+
+.grid-empty,
+.grid-message {
+    padding: 28px 24px;
+    max-width: 560px;
+    color: var(--neutral-foreground-rest);
+}
+
+.grid-empty p {
+    margin: 0 0 6px;
+}
+
+.hint {
+    margin: 8px 0 0;
+    color: var(--neutral-foreground-hint);
+    font-size: 12px;
+}
+
+::deep .result-grid {
+    font-size: 12.5px;
+}
+
+::deep .result-grid td,
+::deep .result-grid th {
+    padding-inline: 8px;
+}
+
+::deep .result-grid th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--neutral-layer-2);
+    font-weight: 600;
+}
+
+::deep .result-grid .col-rownum {
+    color: var(--neutral-foreground-hint);
+    font-family: var(--studio-mono);
+    font-variant-numeric: tabular-nums;
+    background: var(--neutral-layer-2);
+}
+
+::deep .cell {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-height: 18px;
+    font-variant-numeric: tabular-nums;
+}
+
+::deep .cell.is-number {
+    text-align: right;
+    font-family: var(--studio-mono);
+    font-size: 12px;
+}
+
+::deep .cell.is-null {
+    color: var(--neutral-foreground-hint);
+    font-style: italic;
+}
+
+::deep .cell.is-bool {
+    font-family: var(--studio-mono);
+    font-size: 12px;
+}
+
+::deep .cell.is-json {
+    font-family: var(--studio-mono);
+    font-size: 12px;
+    color: var(--neutral-foreground-hint);
+}
+
+::deep .cell.editable {
+    cursor: text;
+}
+
+::deep .cell.edited {
+    margin: -4px -8px;
+    padding: 4px 8px;
+    background: var(--studio-cell-edited);
+}
+
+::deep .cell-editor {
+    width: 100%;
+    box-sizing: border-box;
+    height: 24px;
+    margin: -3px 0;
+    padding: 0 6px;
+    border: 1px solid var(--accent-fill-rest);
+    border-radius: 3px;
+    background: var(--neutral-layer-1);
+    color: var(--neutral-foreground-rest);
+    font-size: 12px;
+    outline: none;
+}

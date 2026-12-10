@@ -1,0 +1,46 @@
+@using System.Globalization
+@implements IDialogContentComponent<NewDatabaseRequest>
+
+<FluentDialogBody>
+    <div class="new-dialog">
+        <FluentTextField @bind-Value="Content.FileName" Label="File name" Required="true" Immediate="true" Style="width: 100%;" />
+
+        <div class="row">
+            <FluentCombobox TOption="string"
+                            Label="Collation culture"
+                            Items="@Cultures"
+                            Autocomplete="ComboboxAutocomplete.Both"
+                            Placeholder="@($"Browser default ({CultureInfo.CurrentCulture.Name})")"
+                            @bind-Value="Content.Culture"
+                            Height="260px"
+                            Style="flex: 1; min-width: 0;" />
+            <FluentSelect TOption="string"
+                          Label="Sort options"
+                          Items="@SortOptions"
+                          OptionText="@(s => s.Length == 0 ? "Default (IgnoreCase)" : s)"
+                          OptionValue="@(s => s)"
+                          @bind-Value="Content.Sort"
+                          Disabled="@string.IsNullOrEmpty(Content.Culture)"
+                          Style="width: 190px;" />
+        </div>
+
+        <FluentNumberField TValue="int" @bind-Value="Content.InitialSizeMb" Label="Initial size (MB)" Min="0" Max="512" Style="width: 160px;" />
+
+        <p class="note">The collation decides how strings compare and sort, and can't change later without a REBUILD.</p>
+    </div>
+</FluentDialogBody>
+
+@code {
+    private static readonly List<string> Cultures = CultureInfo.GetCultures(CultureTypes.AllCultures)
+        .Where(c => c.LCID != 4096 && !string.IsNullOrEmpty(c.Name))
+        .Select(c => c.Name)
+        .Distinct()
+        .Order(StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
+    private static readonly List<string> SortOptions = [""
+        , .. Enum.GetNames<CompareOptions>()];
+
+    /// <inheritdoc />
+    [Parameter] public NewDatabaseRequest Content { get; set; } = default!;
+}

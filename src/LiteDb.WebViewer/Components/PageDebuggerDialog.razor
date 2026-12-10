@@ -1,0 +1,234 @@
+@* Page debugger: port of the desktop DatabaseDebugger (which served HtmlPageDump/HtmlPageList over HTTP). *@
+@using System.Globalization
+@using LiteDb.WebViewer.Debugger
+@implements IDialogContentComponent<PageDebuggerRequest>
+@implements IAsyncDisposable
+@inject DatabaseSession Session
+@inject BrowserInterop Browser
+
+<FluentDialogBody Class="debugger-body">
+    <div class="debugger">
+        <div class="bar">
+            <FluentButton Appearance="Appearance.Stealth" Title="Previous page" Disabled="@(_pageId == 0)" OnClick="() => GoAsync(_pageId - 1)"
+                          IconStart="@(new Icons.Regular.Size16.ChevronLeft())" />
+            <FluentNumberField TValue="int" @bind-Value="_input" Min="0" HideStep="true" Style="width: 110px;" AriaLabel="Page number"
+                               @onkeydown="OnInputKeyAsync" />
+            <FluentButton Appearance="Appearance.Stealth" Title="Next page" OnClick="() => GoAsync(_pageId + 1)"
+                          IconStart="@(new Icons.Regular.Size16.ChevronRight())" />
+            <FluentButton Appearance="Appearance.Outline" OnClick="() => GoAsync(_input)">Go to page</FluentButton>
+
+            @if (_dump is not null)
+            {
+                <span class="title">#@_dump.PageId.ToString("0000") · @_dump.Type page</span>
+                <span class="info">@_dump.Info</span>
+            }
+
+            <FluentSpacer />
+            <FluentButton Appearance="@(_showPaste ? Appearance.Accent : Appearance.Stealth)" OnClick="() => _showPaste = !_showPaste"
+                          IconStart="@(new Icons.Regular.Size16.ClipboardPaste())">Paste bytes</FluentButton>
+        </div>
+
+        @if (_showPaste)
+        {
+            <div class="paste">
+                <FluentTextArea @bind-Value="_hex" Placeholder="Paste a page as hex bytes (e.g. 01 00 00 00 01 ...)" Rows="3" Resize="TextAreaResize.Vertical" Style="flex: 1;" />
+                <FluentButton Appearance="Appearance.Accent" OnClick="ViewPasted">View</FluentButton>
+            </div>
+        }
+
+        @if (_error is not null)
+        {
+            <FluentMessageBar Intent="MessageIntent.Warning" AllowDismiss="false">@_error</FluentMessageBar>
+        }
+
+        <div class="panes">
+            <div class="dump" @ref="_dumpElement">
+                @if (_html is not null)
+                {
+                    @((MarkupString)_html)
+                }
+            </div>
+
+            @if (_list is not null)
+            {
+                <aside class="list" aria-label="Page list">
+                    <div class="list-head">
+                        <span>Page list from #@_listStart</span>
+                        <FluentButton Appearance="Appearance.Stealth" Title="Close list" OnClick="() => _list = null"
+                                      IconStart="@(new Icons.Regular.Size16.Dismiss())" />
+                    </div>
+                    <table>
+                        <thead>
+                            <tr><th>Page</th><th>Type</th><th>Slot</th><th class="num">Free</th><th class="num">Items</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var p in _list)
+                            {
+                                var id = p["pageID"].AsInt32;
+                                <tr>
+                                    <td><a href="#" @onclick="() => GoAsync(id)" @onclick:preventDefault="true">@id</a></td>
+                                    <td>@p["pageType"].AsString</td>
+                                    <td>@p["slot"].AsInt32</td>
+                                    <td class="num">@p["freeBytes"].AsInt32.ToString("N0")</td>
+                                    <td class="num">@p["itemsCount"].AsInt32</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    <div class="list-foot">@_list.Count pages</div>
+                </aside>
+            }
+        </div>
+    </div>
+</FluentDialogBody>
+
+@code {
+    private DotNetObjectReference<PageDebuggerDialog>? _self;
+    private ElementReference _dumpElement;
+    private HtmlPageDump? _dump;
+    private string? _html;
+    private string? _error;
+    private int _pageId;
+    private int _input;
+    private bool _showPaste;
+    private string _hex = "";
+    private List<BsonDocument>? _list;
+    private int _listStart;
+    private string? _pendingAnchor;
+
+    /// <summary>Gets or sets the first page to show.</summary>
+    [Parameter] public PageDebuggerRequest Content { get; set; } = new();
+
+    protected override void OnInitialized() => Load(Content.StartPage);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _self = DotNetObjectReference.Create(this);
+            var module = await Browser.GetModuleAsync();
+            await module.InvokeVoidAsync("attachDebuggerLinks", _dumpElement, _self);
+        }
+
+        if (_pendingAnchor is not null)
+        {
+            var anchor = _pendingAnchor;
+            _pendingAnchor = null;
+            var module = await Browser.GetModuleAsync();
+            await module.InvokeVoidAsync("scrollToSegment", _dumpElement, anchor);
+        }
+    }
+
+    /// <summary>Called by studio.js when a page or list link is clicked inside the dump.</summary>
+    /// <param name="page">Page id, or -1.</param>
+    /// <param name="list">Page id where a page list starts, or -1.</param>
+    /// <param name="anchor">Segment to scroll to after loading.</param>
+    [JSInvokable]
+    public Task OnDebuggerLinkAsync(int page, int list, string? anchor)
+    {
+        if (list >= 0) LoadList(list);
+        if (page >= 0)
+        {
+            Load(page);
+            _pendingAnchor = anchor;
+        }
+
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private async Task OnInputKeyAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await GoAsync(_input);
+    }
+
+    private Task GoAsync(int pageId)
+    {
+        Load(Math.Max(pageId, 0));
+        return Task.CompletedTask;
+    }
+
+    private void Load(int pageId)
+    {
+        _pageId = _input = pageId;
+        _error = null;
+
+        try
+        {
+            var page = Session.Database.GetCollection($"$dump({pageId})").Query().FirstOrDefault();
+
+            if (page is null)
+            {
+                _dump = null;
+                _html = null;
+                _error = $"Page {pageId} is not in the database.";
+                return;
+            }
+
+            Show(new HtmlPageDump(page));
+        }
+        catch (Exception ex)
+        {
+            _dump = null;
+            _html = null;
+            _error = $"Page {pageId} could not be read: {ex.Message}";
+        }
+    }
+
+    private void LoadList(int pageId)
+    {
+        try
+        {
+            _list = Session.Database.GetCollection($"$page_list({pageId})").Query().Limit(1000).ToDocuments().ToList();
+            _listStart = pageId;
+        }
+        catch (Exception ex)
+        {
+            _error = $"The page list from {pageId} could not be read: {ex.Message}";
+        }
+    }
+
+    private void ViewPasted()
+    {
+        _error = null;
+
+        try
+        {
+            var text = new string(_hex.Where(Uri.IsHexDigit).ToArray());
+
+            if (text.Length == 0 || text.Length % 2 != 0)
+            {
+                _error = "Paste an even number of hex digits, such as \"01 00 00 00\".";
+                return;
+            }
+
+            var buffer = Convert.FromHexString(text);
+            Show(new HtmlPageDump(new BsonDocument { ["buffer"] = buffer }));
+        }
+        catch (Exception ex)
+        {
+            _error = $"Those bytes can't be shown as a page: {ex.Message}";
+        }
+    }
+
+    private void Show(HtmlPageDump dump)
+    {
+        try
+        {
+            _html = dump.Render();
+            _dump = dump;
+        }
+        catch (Exception ex)
+        {
+            _dump = null;
+            _html = null;
+            _error = $"This page's structure couldn't be decoded: {ex.Message}";
+        }
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        _self?.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}

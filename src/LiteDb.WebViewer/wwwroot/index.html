@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LiteDB Studio</title>
+    <meta name="description" content="LiteDB Studio in the browser: open a LiteDB v5 database, run SQL, edit documents and download the file back. Nothing is uploaded." />
+    <base href="/" />
+    <link rel="icon" href="favicon.ico" />
+    <link rel="preload" id="webassembly" />
+    <link rel="stylesheet" href="css/app.css" />
+    <link rel="stylesheet" href="LiteDb.WebViewer.styles.css" />
+    <script type="importmap"></script>
+</head>
+
+<body>
+    <div id="app">
+        <div class="boot">
+            <div class="boot-bar"><span class="boot-mark" aria-hidden="true"></span>LiteDB Studio</div>
+            <div class="boot-body">
+                <div class="boot-progress" role="progressbar" aria-label="Loading"><span></span></div>
+                <p>Loading the LiteDB engine…</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="blazor-error-ui" role="alert">
+        Something went wrong in the studio. Your database copy in this browser is unaffected.
+        <a href="." class="reload">Reload</a>
+        <button type="button" class="dismiss" aria-label="Dismiss">×</button>
+    </div>
+
+    <script src="_content/BlazorMonaco/jsInterop.js"></script>
+    <script src="_content/BlazorMonaco/lib/monaco-editor/min/vs/loader.js"></script>
+    <script src="_content/BlazorMonaco/lib/monaco-editor/min/vs/editor/editor.main.js"></script>
+    <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+</body>
+
+</html>

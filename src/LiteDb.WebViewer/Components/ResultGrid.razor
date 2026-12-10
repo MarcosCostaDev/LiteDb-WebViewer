@@ -1,0 +1,205 @@
+@* Grid view of a result: port of the desktop grdResult (BindBsonData, CellFormatting, CellEndEdit). *@
+@inject IToastService Toasts
+
+@if (Result is null)
+{
+    <div class="grid-empty">
+        <p>Run a query to see documents here.</p>
+        <p class="hint"><kbd>F5</kbd> or <kbd>Ctrl</kbd>+<kbd>Enter</kbd> runs the editor, or just the selected text.</p>
+    </div>
+}
+else if (Result.Exception is not null)
+{
+    <div class="grid-message">
+        <FluentMessageBar Intent="MessageIntent.Error" AllowDismiss="false" Title="The query failed.">
+            @Result.Exception.Message
+        </FluentMessageBar>
+        <p class="hint">The Text tab shows where in the SQL it stopped.</p>
+    </div>
+}
+else if (_rows.Count == 0)
+{
+    <div class="grid-empty">
+        <p>No documents.</p>
+        <p class="hint">The statement ran and returned nothing.</p>
+    </div>
+}
+else
+{
+    <div class="grid-shell">
+        @if (Result.LimitExceeded)
+        {
+            <div class="limit-note" role="status">
+                <FluentIcon Value="@(new Icons.Regular.Size16.Warning())" Color="Color.Warning" />
+                Showing the first @DatabaseSession.ResultLimit.ToString("N0") documents. Add <code>LIMIT</code> to the query to read more.
+            </div>
+        }
+        <div class="grid-scroll">
+            <FluentDataGrid @key="Version"
+                            TGridItem="ResultRow"
+                            Items="@_query"
+                            Virtualize="true"
+                            ItemSize="32"
+                            RowSize="DataGridRowSize.Small"
+                            DisplayMode="DataGridDisplayMode.Table"
+                            ResizableColumns="true"
+                            ShowHover="true"
+                            ItemKey="@(r => r.Number)"
+                            Class="result-grid"
+                            Style="@($"width: {_tableWidth}px; table-layout: fixed;")">
+                <PropertyColumn Title="#" Property="@(r => r.Number)" Width="64px" Sortable="true" Class="col-rownum" Align="Align.End" />
+                @foreach (var column in _columns)
+                {
+                    var col = column;
+                    <TemplateColumn TGridItem="ResultRow" Title="@col" Width="@($"{_widths[col]}px")" Sortable="true"
+                                    SortBy="@(GridSort<ResultRow>.ByAscending(r => r.SortKey(col)))"
+                                    Tooltip="true" TooltipText="@(r => ResultFormatter.FormatCell(r.Get(col)))">
+                        @{
+                            var value = context.Get(col);
+                            var key = (context.Number, col);
+                        }
+                        @if (_editing == key)
+                        {
+                            <input class="cell-editor mono" @ref="_editor" value="@_editText"
+                                   aria-label="@($"Edit {col} as JSON")"
+                                   @oninput="e => _editText = e.Value?.ToString() ?? string.Empty"
+                                   @onkeydown="e => OnEditorKeyAsync(context, col, e)"
+                                   @onblur="() => CommitAsync(context, col)" />
+                        }
+                        else
+                        {
+                            <div class="cell @ResultFormatter.CellClass(value) @(_edited.Contains(key) ? "edited" : "") @(CanEdit(col) ? "editable" : "")"
+                                 @ondblclick="() => BeginEditAsync(context, col)">@ResultFormatter.FormatCell(value)</div>
+                        }
+                    </TemplateColumn>
+                }
+            </FluentDataGrid>
+        </div>
+    </div>
+}
+
+@code {
+    private List<ResultRow> _rows = [];
+    private IQueryable<ResultRow> _query = Enumerable.Empty<ResultRow>().AsQueryable();
+    private List<string> _columns = [];
+    private Dictionary<string, int> _widths = [];
+    private int _tableWidth;
+    private QueryResult? _bound;
+    private (int Row, string Column)? _editing;
+    private string _editText = "";
+    private bool _committing;
+    private ElementReference _editor;
+    private bool _focusEditor;
+    private readonly HashSet<(int, string)> _edited = [];
+
+    /// <summary>Gets or sets the result to show.</summary>
+    [Parameter] public QueryResult? Result { get; set; }
+
+    /// <summary>Gets or sets a token that changes with each new result.</summary>
+    [Parameter] public int Version { get; set; }
+
+    /// <summary>Gets or sets whether cells may be edited (database writable).</summary>
+    [Parameter] public bool AllowEdit { get; set; }
+
+    /// <summary>
+    /// Gets or sets the update callback: (row, column, JSON) → stored value. Throws to reject.
+    /// </summary>
+    [Parameter] public Func<ResultRow, string, string, BsonValue>? UpdateCell { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_bound, Result)) return;
+
+        _bound = Result;
+        _editing = null;
+        _edited.Clear();
+
+        if (Result?.Documents is { } docs)
+        {
+            (_rows, _columns) = ResultFormatter.ToGrid(docs);
+            _widths = _columns.ToDictionary(c => c, c => MeasureColumn(c));
+            _tableWidth = 64 + _widths.Values.Sum();
+        }
+        else
+        {
+            _rows = [];
+            _columns = [];
+            _widths = [];
+        }
+
+        _query = _rows.AsQueryable();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusEditor)
+        {
+            _focusEditor = false;
+            try { await _editor.FocusAsync(); } catch (InvalidOperationException) { }
+        }
+    }
+
+    private int MeasureColumn(string column)
+    {
+        var longest = _rows.Take(200)
+            .Select(r => ResultFormatter.FormatCell(r.Get(column)).Length)
+            .DefaultIfEmpty(0)
+            .Max();
+
+        var chars = Math.Max(Math.Min(longest, 60), column.Length + 2);
+        return Math.Clamp((int)(chars * 7.4) + 28, 72, 400);
+    }
+
+    /// <summary>Same rule as the desktop grid: editable only with an _id column, never the _id itself.</summary>
+    private bool CanEdit(string column) =>
+        AllowEdit && UpdateCell is not null &&
+        column != "_id" && column != ResultFormatter.ValueColumn && column != ResultFormatter.RootColumn &&
+        _widths.ContainsKey("_id") &&
+        !string.IsNullOrEmpty(Result?.Collection) && !Result.Collection.StartsWith('$');
+
+    private Task BeginEditAsync(ResultRow row, string column)
+    {
+        if (!CanEdit(column)) return Task.CompletedTask;
+
+        _editing = (row.Number, column);
+        _editText = row.Get(column) is { } v ? JsonSerializer.Serialize(v) : "null";
+        _focusEditor = true;
+        return Task.CompletedTask;
+    }
+
+    private async Task OnEditorKeyAsync(ResultRow row, string column, KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await CommitAsync(row, column);
+        else if (e.Key == "Escape") _editing = null;
+    }
+
+    private Task CommitAsync(ResultRow row, string column)
+    {
+        if (_editing != (row.Number, column) || _committing || UpdateCell is null) return Task.CompletedTask;
+
+        _committing = true;
+
+        try
+        {
+            var current = row.Get(column);
+            var stored = UpdateCell(row, column, _editText);
+
+            if (current is null || stored != current)
+            {
+                row.Document[column] = stored;
+                _edited.Add((row.Number, column));
+            }
+        }
+        catch (Exception ex)
+        {
+            Toasts.ShowError($"Update failed: {ex.Message}");
+        }
+        finally
+        {
+            _editing = null;
+            _committing = false;
+        }
+
+        return Task.CompletedTask;
+    }
+}

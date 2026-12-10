@@ -1,0 +1,184 @@
+.debugger {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: 100%;
+    min-height: 0;
+}
+
+.bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.title {
+    margin-left: 10px;
+    font-weight: 600;
+    font-family: var(--studio-mono);
+}
+
+.info {
+    color: var(--neutral-foreground-hint);
+    font-size: 12px;
+}
+
+.paste {
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+}
+
+.panes {
+    display: flex;
+    gap: 12px;
+    flex: 1;
+    min-height: 0;
+}
+
+.dump {
+    flex: 1;
+    min-width: 0;
+    overflow: auto;
+    padding: 4px;
+    border: 1px solid var(--neutral-stroke-divider-rest);
+    border-radius: 6px;
+    background: var(--neutral-layer-1);
+    font-family: var(--studio-mono);
+    font-size: 11px;
+}
+
+/* Byte map (HTML from HtmlPageDump). Two segment tints alternate, as in the desktop debugger. */
+.dump ::deep .page {
+    display: flex;
+    min-width: 1100px;
+}
+
+.dump ::deep .rules > div {
+    width: 34px;
+    height: 31px;
+    margin: 1px;
+    padding-top: 9px;
+    box-sizing: border-box;
+    text-align: center;
+    color: var(--neutral-foreground-hint);
+    background: var(--neutral-layer-2);
+}
+
+.dump ::deep .line {
+    white-space: nowrap;
+}
+
+.dump ::deep .line > a {
+    position: relative;
+    display: inline-block;
+    box-sizing: border-box;
+    min-width: 30px;
+    height: 31px;
+    margin: 1px;
+    padding-top: 10px;
+    text-align: center;
+    vertical-align: top;
+    color: var(--neutral-foreground-rest);
+    background: var(--neutral-fill-rest);
+    text-decoration: none;
+    overflow: hidden;
+}
+
+.dump ::deep .line:first-child > a {
+    background: var(--neutral-fill-strong-rest);
+    color: var(--neutral-foreground-rest);
+}
+
+.dump ::deep .line > a[data-page],
+.dump ::deep .line > a[data-list],
+.dump ::deep .line > a[data-anchor] {
+    color: var(--accent-foreground-rest);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+}
+
+.dump ::deep .line > a::before {
+    content: attr(st);
+    position: absolute;
+    top: 0;
+    left: 1px;
+    font-size: 8px;
+    line-height: 9px;
+    color: var(--neutral-foreground-hint);
+}
+
+.dump ::deep .c0 { background: color-mix(in srgb, #00b7c3 26%, var(--neutral-layer-1)) !important; }
+.dump ::deep .c1 { background: color-mix(in srgb, #ffb900 30%, var(--neutral-layer-1)) !important; }
+
+.dump ::deep .flash {
+    animation: seg-flash 900ms ease-out;
+}
+
+@keyframes seg-flash {
+    from { box-shadow: inset 0 0 0 2px var(--accent-fill-rest); }
+    to { box-shadow: inset 0 0 0 2px transparent; }
+}
+
+.list {
+    display: flex;
+    flex-direction: column;
+    width: 340px;
+    flex: none;
+    border: 1px solid var(--neutral-stroke-divider-rest);
+    border-radius: 6px;
+    background: var(--neutral-layer-1);
+    overflow: hidden;
+}
+
+.list-head,
+.list-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 4px 4px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    border-bottom: 1px solid var(--neutral-stroke-divider-rest);
+}
+
+.list-foot {
+    padding: 6px 10px;
+    font-weight: 400;
+    color: var(--neutral-foreground-hint);
+    border-top: 1px solid var(--neutral-stroke-divider-rest);
+    border-bottom: 0;
+}
+
+.list table {
+    display: block;
+    flex: 1;
+    overflow: auto;
+    border-collapse: collapse;
+    font-family: var(--studio-mono);
+    font-size: 12px;
+}
+
+.list th,
+.list td {
+    padding: 4px 10px;
+    text-align: left;
+    border-bottom: 1px solid var(--neutral-stroke-divider-rest);
+}
+
+.list th {
+    position: sticky;
+    top: 0;
+    background: var(--neutral-layer-2);
+    font-family: var(--body-font);
+}
+
+.list .num {
+    text-align: right;
+}
+
+.list a {
+    color: var(--accent-foreground-rest);
+}

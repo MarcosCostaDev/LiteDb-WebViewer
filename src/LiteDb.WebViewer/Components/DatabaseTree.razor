@@ -1,0 +1,250 @@
+@* Collection tree: port of the desktop Studio's tvwDatabase + ctxMenu/ctxMenuRoot. *@
+@inject BrowserInterop Browser
+
+<div class="tree" role="tree" aria-label="Database collections" id="db-tree">
+    @{ var index = 0; }
+    @foreach (var node in VisibleNodes())
+    {
+        var i = index++;
+        var selected = _selectedKey == node.Key;
+        <div class="node @(selected ? "selected" : "") level-@node.Level"
+             role="treeitem"
+             aria-level="@(node.Level + 1)"
+             aria-selected="@(selected ? "true" : "false")"
+             aria-expanded="@(node.Expandable ? (node.Expanded ? "true" : "false") : null)"
+             tabindex="@(selected || (_selectedKey is null && i == 0) ? "0" : "-1")"
+             title="@node.Tooltip"
+             @ref="_refs[node.Key]"
+             @onclick="() => Select(node)"
+             @ondblclick="() => Activate(node)"
+             @oncontextmenu="e => OpenMenuAsync(node, e)"
+             @oncontextmenu:preventDefault="true"
+             @onkeydown="e => OnKeyDownAsync(node, e)">
+            @if (node.Expandable)
+            {
+                <span class="twisty" @onclick="() => Toggle(node)" @onclick:stopPropagation="true" aria-hidden="true">
+                    <FluentIcon Value="@(node.Expanded ? ChevronDown : ChevronRight)" Color="Color.Neutral" />
+                </span>
+            }
+            else
+            {
+                <span class="twisty" aria-hidden="true"></span>
+            }
+            <FluentIcon Value="@node.Icon" Color="@node.IconColor" Class="node-icon" />
+            <span class="label">@node.Text</span>
+            @if (node.Kind is NodeKind.Collection or NodeKind.Root)
+            {
+                <button class="more" type="button" tabindex="-1" aria-label="@($"Actions for {node.Text}")"
+                        @onclick="e => OpenMenuAsync(node, e)" @onclick:stopPropagation="true">
+                    <FluentIcon Value="@(new Icons.Regular.Size16.MoreHorizontal())" Color="Color.Neutral" />
+                </button>
+            }
+        </div>
+    }
+</div>
+
+@if (_menuOpen)
+{
+    @* Closes the menu on any click or right-click outside it. *@
+    <div class="menu-scrim" @onclick="CloseMenu" @oncontextmenu="CloseMenu" @oncontextmenu:preventDefault="true"></div>
+}
+
+<FluentMenu @ref="_menu" Anchor="db-tree" Anchored="false" @bind-Open="_menuOpen" UseMenuService="false" Class="tree-menu"
+            @onkeydown="OnMenuKeyDown">
+    @if (_menuNode?.Kind == NodeKind.Root)
+    {
+        <FluentMenuItem OnClick="@(() => Snippet("SELECT $ FROM $database;"))">
+            <FluentIcon Value="@(new Icons.Regular.Size16.Info())" Slot="start" Color="Color.Neutral" />
+            Database info
+        </FluentMenuItem>
+        <FluentDivider />
+        <FluentMenuItem OnClick="@(() => Command(TreeCommand.ImportJson))">
+            <FluentIcon Value="@(new Icons.Regular.Size16.ArrowUpload())" Slot="start" Color="Color.Neutral" />
+            Import from JSON…
+        </FluentMenuItem>
+        <FluentDivider />
+        <FluentMenuItem OnClick="@(() => Snippet("-- Rebuilds the data file. Encryption is not available in the browser, so no password option.\\nREBUILD { collation: 'en-US/IgnoreCase' };"))">
+            <FluentIcon Value="@(new Icons.Regular.Size16.ArrowRepeatAll())" Slot="start" Color="Color.Neutral" />
+            Rebuild
+        </FluentMenuItem>
+    }
+    else if (_menuNode?.Kind == NodeKind.Collection)
+    {
+        <FluentMenuItem OnClick="@(() => Snippet("SELECT $ FROM {0};"))">
+            <FluentIcon Value="@(new Icons.Regular.Size16.Search())" Slot="start" Color="Color.Neutral" />
+            Query
+        </FluentMenuItem>
+        <FluentMenuItem OnClick="@(() => Snippet("SELECT COUNT(*) FROM {0};"))">
+            <FluentIcon Value="@(new Icons.Regular.Size16.NumberSymbol())" Slot="start" Color="Color.Neutral" />
+            Count
+        </FluentMenuItem>
+        <FluentMenuItem OnClick="@(() => Snippet("EXPLAIN SELECT $ FROM {0};"))">
+            <FluentIcon Value="@(new Icons.Regular.Size16.Flowchart())" Slot="start" Color="Color.Neutral" />
+            Explain plan
+        </FluentMenuItem>
+        <FluentDivider />
+        <FluentMenuItem OnClick="@(() => Snippet("SELECT $ FROM $indexes WHERE collection = \"{0}\";"))">
+            <FluentIcon Value="@(new Icons.Regular.Size16.Key())" Slot="start" Color="Color.Neutral" />
+            Indexes
+        </FluentMenuItem>
+        <FluentDivider />
+        <FluentMenuItem OnClick="@(() => Command(TreeCommand.ExportJson))">
+            <FluentIcon Value="@(new Icons.Regular.Size16.ArrowDownload())" Slot="start" Color="Color.Neutral" />
+            Export to JSON
+        </FluentMenuItem>
+        <FluentDivider />
+        <FluentMenuItem OnClick="@(() => Snippet("ANALYZE {0};"))">
+            <FluentIcon Value="@(new Icons.Regular.Size16.DataHistogram())" Slot="start" Color="Color.Neutral" />
+            Analyze
+        </FluentMenuItem>
+        <FluentMenuItem OnClick="@(() => Snippet("RENAME COLLECTION {0} TO new_name;"))">
+            <FluentIcon Value="@(new Icons.Regular.Size16.Rename())" Slot="start" Color="Color.Neutral" />
+            Rename
+        </FluentMenuItem>
+        <FluentMenuItem OnClick="@(() => Snippet("DROP COLLECTION {0};"))">
+            <FluentIcon Value="@(new Icons.Regular.Size16.Delete())" Slot="start" Color="Color.Error" />
+            Drop collection
+        </FluentMenuItem>
+    }
+</FluentMenu>
+
+@code {
+    private static readonly Icon ChevronDown = new Icons.Regular.Size12.ChevronDown();
+    private static readonly Icon ChevronRight = new Icons.Regular.Size12.ChevronRight();
+
+    private readonly Dictionary<string, ElementReference> _refs = [];
+    private bool _systemExpanded;
+    private string? _selectedKey;
+    private FluentMenu? _menu;
+    private bool _menuOpen;
+    private Node? _menuNode;
+
+    /// <summary>Gets or sets the database file name (root node).</summary>
+    [Parameter, EditorRequired] public string FileName { get; set; } = "";
+
+    /// <summary>Gets or sets the collections.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<CollectionInfo> Collections { get; set; } = [];
+
+    /// <summary>Raised with SQL to place in the editor (double-click, Enter, or a menu snippet).</summary>
+    [Parameter] public EventCallback<string> OnSql { get; set; }
+
+    /// <summary>Raised for menu actions that are not SQL snippets.</summary>
+    [Parameter] public EventCallback<TreeCommandArgs> OnCommand { get; set; }
+
+    private enum NodeKind { Root, SystemFolder, SystemCollection, Collection }
+
+    private sealed record Node(string Key, NodeKind Kind, string Text, int Level, Icon Icon, Color IconColor, string? Sql, bool Expandable, bool Expanded, string Tooltip);
+
+    private IEnumerable<Node> VisibleNodes()
+    {
+        yield return new Node("root", NodeKind.Root, FileName, 0, new Icons.Filled.Size16.Database(), Color.Accent, "SELECT $ FROM $database;", false, true, FileName);
+
+        var system = Collections.Where(c => c.IsSystem).ToList();
+
+        yield return new Node("system", NodeKind.SystemFolder, "System", 1,
+            _systemExpanded ? new Icons.Regular.Size16.FolderOpen() : new Icons.Regular.Size16.Folder(), Color.Neutral,
+            null, true, _systemExpanded, $"{system.Count} system collections");
+
+        if (_systemExpanded)
+        {
+            foreach (var c in system)
+            {
+                yield return new Node("s:" + c.Name, NodeKind.SystemCollection, c.Name, 2, new Icons.Regular.Size16.TableSettings(), Color.Neutral,
+                    $"SELECT $ FROM {c.Name}", false, false, "System collection " + c.Name);
+            }
+        }
+
+        foreach (var c in Collections.Where(c => !c.IsSystem))
+        {
+            yield return new Node("c:" + c.Name, NodeKind.Collection, c.Name, 1, new Icons.Regular.Size16.Table(), Color.Accent,
+                $"SELECT $ FROM {c.Name};", false, false, "Collection " + c.Name);
+        }
+    }
+
+    private void Select(Node node) => _selectedKey = node.Key;
+
+    private void Toggle(Node node)
+    {
+        if (node.Kind == NodeKind.SystemFolder) _systemExpanded = !_systemExpanded;
+        _selectedKey = node.Key;
+    }
+
+    private async Task Activate(Node node)
+    {
+        _selectedKey = node.Key;
+
+        if (node.Expandable)
+        {
+            Toggle(node);
+        }
+        else if (node.Sql is not null)
+        {
+            await OnSql.InvokeAsync(node.Sql);
+        }
+    }
+
+    private async Task OpenMenuAsync(Node node, MouseEventArgs e)
+    {
+        _selectedKey = node.Key;
+
+        if (node.Kind is not (NodeKind.Collection or NodeKind.Root) || _menu is null) return;
+
+        _menuNode = node;
+        var (width, height) = await Browser.GetViewportAsync();
+        await _menu.OpenAsync(width, height, (int)e.ClientX, (int)e.ClientY);
+        _menuOpen = true;
+        await Browser.FocusFirstAsync(".tree-menu fluent-menu-item");
+    }
+
+    private async Task OnKeyDownAsync(Node node, KeyboardEventArgs e)
+    {
+        var nodes = VisibleNodes().ToList();
+        var i = nodes.FindIndex(n => n.Key == node.Key);
+
+        Node? next = e.Key switch
+        {
+            "ArrowDown" when i < nodes.Count - 1 => nodes[i + 1],
+            "ArrowUp" when i > 0 => nodes[i - 1],
+            "Home" => nodes[0],
+            "End" => nodes[^1],
+            _ => null,
+        };
+
+        if (e.Key == "ArrowRight" && node.Kind == NodeKind.SystemFolder && !_systemExpanded) _systemExpanded = true;
+        else if (e.Key == "ArrowLeft" && node.Kind == NodeKind.SystemFolder && _systemExpanded) _systemExpanded = false;
+        else if (e.Key == "ArrowLeft" && node.Kind == NodeKind.SystemCollection) next = nodes.First(n => n.Kind == NodeKind.SystemFolder);
+        else if (e.Key == "Enter") await Activate(node);
+        else if (e.Key == "ContextMenu" || (e.Key == "F10" && e.ShiftKey))
+        {
+            if (_refs.TryGetValue(node.Key, out _)) await OpenMenuAsync(node, new MouseEventArgs { ClientX = 120, ClientY = 140 + i * 28 });
+        }
+
+        if (next is not null)
+        {
+            _selectedKey = next.Key;
+            StateHasChanged();
+            await Task.Yield();
+            if (_refs.TryGetValue(next.Key, out var el)) await el.FocusAsync();
+        }
+    }
+
+    private void CloseMenu() => _menuOpen = false;
+
+    private void OnMenuKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key is "Escape" or "Tab") _menuOpen = false;
+    }
+
+    private async Task Snippet(string template)
+    {
+        _menuOpen = false;
+        var name = _menuNode?.Kind == NodeKind.Collection ? _menuNode.Text : "";
+        await OnSql.InvokeAsync(string.Format(template, name).Replace("\\n", "\n"));
+    }
+
+    private async Task Command(TreeCommand command)
+    {
+        _menuOpen = false;
+        await OnCommand.InvokeAsync(new TreeCommandArgs(command, _menuNode?.Kind == NodeKind.Collection ? _menuNode.Text : null));
+    }
+}

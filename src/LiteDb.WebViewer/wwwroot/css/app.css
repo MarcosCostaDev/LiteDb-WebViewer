@@ -1,0 +1,208 @@
+/* LiteDB Studio (web) — global styles. Component styles live in *.razor.css.
+   Colour comes from Fluent UI design tokens; the shell adds one ink tone for the header. */
+
+:root {
+    --studio-ink: #0c2b2c;
+    --studio-ink-fg: #e6f2f0;
+    --studio-ink-muted: #9fc1bd;
+    --studio-mono: "Cascadia Code", "Cascadia Mono", Consolas, "SFMono-Regular", Menlo, "Liberation Mono", monospace;
+    --studio-header-height: 44px;
+    --studio-status-height: 26px;
+    --studio-state-changed: #b25e00;
+    --studio-state-tx: #0b5cad;
+    --studio-state-ok: #0e7c74;
+    --studio-cell-edited: rgba(16, 124, 16, 0.14);
+}
+
+[data-theme="dark"],
+body[data-theme="dark"] {
+    --studio-ink: #081c1d;
+    --studio-state-changed: #f0a24a;
+    --studio-state-tx: #7fb8f0;
+    --studio-state-ok: #4fc3b6;
+    --studio-cell-edited: rgba(84, 176, 84, 0.22);
+}
+
+html,
+body {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+}
+
+body {
+    font-family: var(--body-font);
+    font-size: var(--type-ramp-base-font-size);
+    line-height: var(--type-ramp-base-line-height);
+    color: var(--neutral-foreground-rest);
+    background: var(--neutral-layer-2);
+    -webkit-font-smoothing: antialiased;
+}
+
+#app {
+    height: 100%;
+}
+
+::selection {
+    background: color-mix(in srgb, var(--accent-fill-rest) 32%, transparent);
+}
+
+:focus-visible {
+    outline: 2px solid var(--accent-fill-rest);
+    outline-offset: 1px;
+}
+
+/* Scrollbars follow the neutral palette instead of the OS default. */
+* {
+    scrollbar-width: thin;
+    scrollbar-color: var(--neutral-stroke-rest) transparent;
+}
+
+code,
+kbd,
+.mono {
+    font-family: var(--studio-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+kbd {
+    display: inline-block;
+    padding: 0 5px;
+    border: 1px solid var(--neutral-stroke-rest);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    font-size: 11px;
+    line-height: 16px;
+    color: var(--neutral-foreground-rest);
+    background: var(--neutral-layer-1);
+}
+
+.visually-hidden {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+/* ---- Boot screen (before .NET starts) ---------------------------------------------- */
+
+.boot {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    background: #f5f5f5;
+}
+
+.boot-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 44px;
+    padding: 0 16px;
+    background: #0c2b2c;
+    color: #e6f2f0;
+    font-weight: 600;
+    font-size: 14px;
+}
+
+.boot-mark {
+    width: 14px;
+    height: 16px;
+    border-radius: 7px / 3px;
+    background: #4fc3b6;
+    box-shadow: inset 0 -5px 0 #0e7c74;
+}
+
+.boot-body {
+    margin: 22vh auto 0;
+    width: min(320px, 80vw);
+    color: #555;
+    font-size: 13px;
+    text-align: center;
+}
+
+.boot-progress {
+    height: 3px;
+    border-radius: 2px;
+    background: #ddd;
+    overflow: hidden;
+}
+
+.boot-progress > span {
+    display: block;
+    height: 100%;
+    width: var(--blazor-load-percentage, 0%);
+    background: #0e7c74;
+    transition: width 200ms ease-out;
+}
+
+@media (prefers-color-scheme: dark) {
+    .boot { background: #1f1f1f; }
+    .boot-bar { background: #081c1d; }
+    .boot-body { color: #bbb; }
+    .boot-progress { background: #333; }
+}
+
+/* ---- Blazor error UI ----------------------------------------------------------------- */
+
+#blazor-error-ui {
+    display: none;
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 1000;
+    padding: 10px 48px 10px 16px;
+    background: #fde7e9;
+    color: #3b0509;
+    border-top: 1px solid #c50f1f;
+    box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.12);
+}
+
+#blazor-error-ui .reload {
+    margin-left: 8px;
+    color: inherit;
+    font-weight: 600;
+}
+
+#blazor-error-ui .dismiss {
+    position: absolute;
+    right: 12px;
+    top: 6px;
+    border: 0;
+    background: none;
+    font-size: 20px;
+    color: inherit;
+    cursor: pointer;
+}
+
+.blazor-error-boundary {
+    padding: 12px 16px;
+    background: #fde7e9;
+    color: #3b0509;
+}
+
+.blazor-error-boundary::after {
+    content: "This part of the studio failed to render.";
+}
+
+/* ---- Monaco hosts -------------------------------------------------------------------- */
+
+.monaco-host {
+    height: 100%;
+    width: 100%;
+}
+
+.monaco-host > div {
+    height: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0ms !important;
+        animation-duration: 0ms !important;
+    }
+}

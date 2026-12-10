@@ -1,0 +1,59 @@
+::deep .db-drop {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 220px;
+    box-sizing: border-box;
+    border: 1px dashed var(--neutral-stroke-rest);
+    border-radius: 8px;
+    background: var(--neutral-layer-1);
+    transition: border-color 150ms ease-out, background-color 150ms ease-out;
+}
+
+::deep .db-drop:hover,
+::deep .db-drop.fluent-inputfile-container[drop-hover],
+::deep .db-drop:focus-within {
+    border-color: var(--accent-fill-rest);
+    background: color-mix(in srgb, var(--accent-fill-rest) 5%, var(--neutral-layer-1));
+}
+
+.drop-label {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 36px 24px;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.drop-label * {
+    text-decoration: none;
+}
+
+::deep .db-drop.compact {
+    min-height: 170px;
+}
+
+::deep .compact .drop-label {
+    padding: 24px 16px;
+}
+
+.drop-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--neutral-foreground-rest);
+}
+
+.drop-label .drop-link {
+    color: var(--accent-foreground-rest);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.drop-hint {
+    max-width: 36ch;
+    font-size: 12px;
+    color: var(--neutral-foreground-hint);
+}

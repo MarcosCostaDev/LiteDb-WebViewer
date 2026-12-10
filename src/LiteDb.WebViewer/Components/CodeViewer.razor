@@ -1,0 +1,68 @@
+@* Read-only Monaco view for the Text and Parameters result tabs. *@
+@inject IJSRuntime JS
+
+<div class="monaco-host">
+    <StandaloneCodeEditor @ref="_editor" Id="@Id" ConstructionOptions="Options" OnDidInit="OnInitAsync" />
+</div>
+
+@code {
+    private StandaloneCodeEditor? _editor;
+    private bool _ready;
+    private string? _shownText;
+    private string? _shownLanguage;
+
+    /// <summary>Gets or sets the DOM id.</summary>
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+
+    /// <summary>Gets or sets the text to show.</summary>
+    [Parameter] public string Text { get; set; } = "";
+
+    /// <summary>Gets or sets the Monaco language (<c>json</c> or <c>plaintext</c>).</summary>
+    [Parameter] public string Language { get; set; } = "json";
+
+    private StandaloneEditorConstructionOptions Options(StandaloneCodeEditor editor) => new()
+    {
+        Language = Language,
+        Value = Text,
+        ReadOnly = true,
+        AutomaticLayout = true,
+        Minimap = new EditorMinimapOptions { Enabled = false },
+        ScrollBeyondLastLine = false,
+        FontSize = 12,
+        FontFamily = "'Cascadia Code', 'Cascadia Mono', Consolas, monospace",
+        LineNumbersMinChars = 3,
+        RenderLineHighlight = "none",
+        Folding = true,
+        WordWrap = "off",
+        Theme = "litedb",
+        Padding = new EditorPaddingOptions { Top = 6 },
+    };
+
+    private async Task OnInitAsync()
+    {
+        _ready = true;
+        _shownText = Text;
+        _shownLanguage = Language;
+        await SyncAsync();
+    }
+
+    protected override async Task OnParametersSetAsync() => await SyncAsync();
+
+    private async Task SyncAsync()
+    {
+        if (!_ready || _editor is null) return;
+
+        if (_shownLanguage != Language)
+        {
+            var model = await _editor.GetModel();
+            await BlazorMonaco.Editor.Global.SetModelLanguage(JS, model, Language);
+            _shownLanguage = Language;
+        }
+
+        if (_shownText != Text)
+        {
+            await _editor.SetValue(Text);
+            _shownText = Text;
+        }
+    }
+}

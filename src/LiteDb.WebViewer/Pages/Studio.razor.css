@@ -1,0 +1,374 @@
+.studio {
+    display: grid;
+    grid-template-rows: var(--studio-header-height) auto 1fr var(--studio-status-height);
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    background: var(--neutral-layer-2);
+}
+
+/* ---- Shell header ------------------------------------------------------------------ */
+
+.shell {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 10px 0 16px;
+    background: var(--studio-ink);
+    color: var(--studio-ink-fg);
+    min-width: 0;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+}
+
+/* The file chip: name, size and what state the bytes are in. */
+.file-chip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    height: 28px;
+    padding: 0 12px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    font-size: 12.5px;
+}
+
+.file-name {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 32ch;
+}
+
+.file-size {
+    color: var(--studio-ink-muted);
+    font-size: 12px;
+}
+
+.file-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--studio-ink-muted);
+    white-space: nowrap;
+}
+
+.dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #4fc3b6;
+}
+
+.state-changed .dot { background: #f0a24a; }
+.state-changed .file-state { color: #f6c48a; }
+.state-tx .dot { background: #7fb8f0; }
+.state-tx .file-state { color: #b5d6f7; }
+.state-readonly .dot { background: var(--studio-ink-muted); }
+.state-error .dot { background: #ff8a8a; }
+.state-error .file-state { color: #ffb3b3; }
+
+.engine {
+    font-size: 12px;
+    color: var(--studio-ink-muted);
+    white-space: nowrap;
+}
+
+.shell-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--studio-ink-fg);
+    cursor: pointer;
+}
+
+.shell-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.shell-btn:focus-visible {
+    outline: 2px solid #4fc3b6;
+}
+
+/* ---- Toolbar ----------------------------------------------------------------------- */
+
+::deep .toolbar {
+    width: 100%;
+    padding: 3px 8px;
+    box-sizing: border-box;
+    background: var(--neutral-layer-1);
+    border-bottom: 1px solid var(--neutral-stroke-divider-rest);
+    overflow-x: auto;
+}
+
+.sep {
+    display: inline-block;
+    width: 1px;
+    height: 20px;
+    margin: 0 4px;
+    background: var(--neutral-stroke-divider-rest);
+    vertical-align: middle;
+}
+
+/* ---- Work area ----------------------------------------------------------------------- */
+
+.work {
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+}
+
+::deep .pane-tree {
+    overflow: auto;
+    background: var(--neutral-layer-1);
+    border-right: 1px solid var(--neutral-stroke-divider-rest);
+}
+
+::deep .pane-work,
+::deep .pane-editor,
+::deep .pane-result {
+    overflow: hidden;
+}
+
+::deep .pane-editor,
+::deep .pane-result {
+    display: flex;
+    flex-direction: column;
+    background: var(--neutral-layer-1);
+}
+
+.query-tabs,
+.result-head {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 36px;
+    padding: 0 6px;
+    background: var(--neutral-layer-2);
+    border-bottom: 1px solid var(--neutral-stroke-divider-rest);
+}
+
+.query-tabs ::deep fluent-tabs,
+.result-head ::deep fluent-tabs {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.query-tabs ::deep .sql-tabs,
+.result-head ::deep .result-tabs {
+    min-width: 0;
+}
+
+/* FluentTabs renders an empty panel per tab; the editor and results draw their own content. */
+.query-tabs ::deep fluent-tab-panel,
+.result-head ::deep fluent-tab-panel {
+    display: none;
+}
+
+.editor-host,
+.result-body {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+}
+
+.editor-host ::deep .monaco-host {
+    position: absolute;
+    inset: 0;
+}
+
+.result-head ::deep .running {
+    position: absolute;
+    inset: auto 0 -1px 0;
+    margin: 0;
+}
+
+/* ---- Start screen -------------------------------------------------------------------- */
+
+.start {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 40px;
+    max-width: 1080px;
+    height: 100%;
+    margin: 0 auto;
+    padding: 40px 32px;
+    box-sizing: border-box;
+    overflow: auto;
+}
+
+.start h1 {
+    margin: 0 0 8px;
+    font-size: 24px;
+    line-height: 1.25;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+
+.start h2 {
+    margin: 4px 0 12px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.lead {
+    margin: 0 0 20px;
+    max-width: 62ch;
+    color: var(--neutral-foreground-hint);
+}
+
+.start-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+}
+
+.facts {
+    margin: 28px 0 0;
+    padding: 0 0 0 18px;
+    max-width: 62ch;
+    color: var(--neutral-foreground-hint);
+    font-size: 12.5px;
+    line-height: 1.6;
+}
+
+.facts li + li {
+    margin-top: 4px;
+}
+
+.start-recent {
+    align-self: start;
+    padding: 18px 18px 14px;
+    border: 1px solid var(--neutral-stroke-divider-rest);
+    border-radius: 12px;
+    background: var(--neutral-layer-1);
+}
+
+.empty {
+    margin: 0 0 8px;
+    color: var(--neutral-foreground-hint);
+    font-size: 13px;
+}
+
+.recent-list {
+    list-style: none;
+    margin: 0 -8px;
+    padding: 0;
+    max-height: 340px;
+    overflow: auto;
+}
+
+.recent-list li {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    border-radius: 6px;
+}
+
+.recent-list li:hover {
+    background: var(--neutral-fill-stealth-hover);
+}
+
+.recent-open {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+    min-width: 0;
+    padding: 8px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    border-radius: 6px;
+}
+
+.recent-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.recent-name {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.recent-meta {
+    font-size: 11.5px;
+    color: var(--neutral-foreground-hint);
+}
+
+.recent-settings {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--neutral-stroke-divider-rest);
+}
+
+/* ---- Status bar ---------------------------------------------------------------------- */
+
+.status {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 12px;
+    font-size: 12px;
+    color: var(--neutral-foreground-hint);
+    background: var(--neutral-layer-1);
+    border-top: 1px solid var(--neutral-stroke-divider-rest);
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.status-sep {
+    width: 1px;
+    height: 12px;
+    background: var(--neutral-stroke-divider-rest);
+}
+
+.status-error {
+    color: var(--error, #c50f1f);
+    font-weight: 600;
+}
+
+.status-tx {
+    color: var(--studio-state-tx);
+    font-weight: 600;
+}
+
+/* ---- Narrow screens ------------------------------------------------------------------ */
+
+@media (max-width: 860px) {
+    .start {
+        grid-template-columns: 1fr;
+        padding: 24px 16px;
+    }
+
+    .engine,
+    .file-size {
+        display: none;
+    }
+}

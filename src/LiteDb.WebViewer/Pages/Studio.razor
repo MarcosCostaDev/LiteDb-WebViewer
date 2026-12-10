@@ -1,0 +1,261 @@
+@page "/"
+@using LiteDb.WebViewer.Models
+
+<PageTitle>@(Session.IsOpen ? $"{Session.FileName} · LiteDB Studio" : "LiteDB Studio")</PageTitle>
+
+<div class="studio">
+    <header class="shell">
+        <div class="brand">
+            <FluentIcon Value="@(new Icons.Filled.Size20.Database())" Color="Color.Custom" CustomColor="#4fc3b6" />
+            <span>LiteDB Studio</span>
+        </div>
+
+        @if (Session.IsOpen)
+        {
+            <div class="file-chip state-@FileState" title="@FileStateTooltip">
+                <span class="file-name">@Session.FileName</span>
+                <span class="file-size mono">@ResultFormatter.FormatSize(Session.Size)</span>
+                <span class="file-state"><span class="dot" aria-hidden="true"></span>@FileStateText</span>
+            </div>
+        }
+
+        <FluentSpacer />
+
+        <span class="engine">LiteDB @LiteDbVersion · runs in this tab</span>
+        <button type="button" class="shell-btn" title="@(Theme.IsDark ? "Switch to light theme" : "Switch to dark theme")" @onclick="ToggleTheme">
+            <FluentIcon Value="@(Theme.IsDark ? (Icon)new Icons.Regular.Size20.WeatherSunny() : new Icons.Regular.Size20.WeatherMoon())" Color="Color.Custom" CustomColor="currentColor" />
+            <span class="visually-hidden">Toggle theme</span>
+        </button>
+    </header>
+
+    <FluentToolbar Class="toolbar" Orientation="Orientation.Horizontal">
+        <FluentMenuButton Text="Open" IconStart="@(new Icons.Regular.Size16.FolderOpen())" ButtonAppearance="Appearance.Stealth" MenuStyle="min-width: 280px;">
+            <FluentMenuItem OnClick="OpenFileDialogAsync">
+                <FluentIcon Value="@(new Icons.Regular.Size16.Database())" Slot="start" Color="Color.Neutral" />
+                Open file…
+            </FluentMenuItem>
+            <FluentMenuItem OnClick="NewDatabaseDialogAsync">
+                <FluentIcon Value="@(new Icons.Regular.Size16.DocumentAdd())" Slot="start" Color="Color.Neutral" />
+                New database…
+            </FluentMenuItem>
+            <FluentMenuItem OnClick="OpenSampleAsync">
+                <FluentIcon Value="@(new Icons.Regular.Size16.Beaker())" Slot="start" Color="Color.Neutral" />
+                Sample database
+            </FluentMenuItem>
+            @if (Workspace.Recent.Count > 0)
+            {
+                <FluentDivider />
+                @foreach (var entry in Workspace.Recent.Take(Workspace.MaxRecentItems))
+                {
+                    var e = entry;
+                    <FluentMenuItem OnClick="() => OpenRecentAsync(e)" title="@($"{e.Name} · {ResultFormatter.FormatSize(e.Size)} · saved {e.SavedAtLocal:g}")">
+                        <FluentIcon Value="@(new Icons.Regular.Size16.History())" Slot="start" Color="Color.Neutral" />
+                        @e.Name
+                    </FluentMenuItem>
+                }
+            }
+        </FluentMenuButton>
+        <FluentButton Appearance="Appearance.Stealth" Disabled="@(!Session.IsOpen)" OnClick="CloseDatabaseAsync"
+                      IconStart="@(new Icons.Regular.Size16.Dismiss())" Title="Close the database">Close</FluentButton>
+        <FluentButton Appearance="@(Session.IsOpen && Session.HasUnsavedChanges ? Appearance.Accent : Appearance.Stealth)"
+                      Disabled="@(!Session.IsOpen)" OnClick="DownloadAsync"
+                      IconStart="@(new Icons.Regular.Size16.ArrowDownload())" Title="Download the database file">Download</FluentButton>
+
+        <span class="sep" aria-hidden="true"></span>
+
+        <FluentButton Appearance="Appearance.Stealth" Disabled="@(!Session.IsOpen)" OnClick="RefreshTree"
+                      IconStart="@(new Icons.Regular.Size16.ArrowClockwise())" Title="Reload the collection list">Refresh</FluentButton>
+        <FluentButton Appearance="Appearance.Stealth" Disabled="@(!Session.IsOpen || ActiveTab?.Executing == true)" OnClick="() => RunAsync()"
+                      IconStart="@(new Icons.Filled.Size16.Play())" Title="Run the query or the selected text (F5, Ctrl+Enter)">Run</FluentButton>
+
+        <span class="sep" aria-hidden="true"></span>
+
+        <FluentButton Appearance="Appearance.Stealth" Disabled="@(!Session.IsOpen)" OnClick="LoadSqlAsync"
+                      IconStart="@(new Icons.Regular.Size16.DocumentArrowUp())" Title="Open a .sql file in a new tab">Load</FluentButton>
+        <FluentButton Appearance="Appearance.Stealth" Disabled="@(!Session.IsOpen)" OnClick="SaveSqlAsync"
+                      IconStart="@(new Icons.Regular.Size16.Save())" Title="Download this tab as a .sql file (Ctrl+S)">Save</FluentButton>
+
+        <span class="sep" aria-hidden="true"></span>
+
+        <FluentButton Appearance="Appearance.Stealth" Disabled="@(!Session.IsOpen || Session.ReadOnly)" OnClick="@(() => RunAsync("BEGIN"))"
+                      IconStart="@(new Icons.Regular.Size16.BranchFork())" Title="BEGIN a transaction">Begin</FluentButton>
+        <FluentButton Appearance="Appearance.Stealth" Disabled="@(!Session.IsOpen || Session.ReadOnly)" OnClick="@(() => RunAsync("COMMIT"))"
+                      IconStart="@(new Icons.Regular.Size16.CheckmarkCircle())" Title="COMMIT the transaction">Commit</FluentButton>
+        <FluentButton Appearance="Appearance.Stealth" Disabled="@(!Session.IsOpen || Session.ReadOnly)" OnClick="@(() => RunAsync("ROLLBACK"))"
+                      IconStart="@(new Icons.Regular.Size16.ArrowUndo())" Title="ROLLBACK the transaction">Rollback</FluentButton>
+        <FluentButton Appearance="Appearance.Stealth" Disabled="@(!Session.IsOpen || Session.ReadOnly)" OnClick="@(() => RunAsync("CHECKPOINT"))"
+                      IconStart="@(new Icons.Regular.Size16.ArrowSync())" Title="CHECKPOINT: write the log into the data file">Checkpoint</FluentButton>
+
+        <span class="sep" aria-hidden="true"></span>
+
+        <FluentButton Appearance="Appearance.Stealth" Disabled="@(!Session.IsOpen)" OnClick="OpenDebuggerAsync"
+                      IconStart="@(new Icons.Regular.Size16.Bug())" Title="Inspect the raw pages of the data file">Pages</FluentButton>
+    </FluentToolbar>
+
+    <main class="work">
+        @if (!Session.IsOpen)
+        {
+            <div class="start">
+                <section class="start-open" aria-labelledby="start-open-title">
+                    <h1 id="start-open-title">Open a LiteDB database</h1>
+                    <p class="lead">Run SQL, browse collections and edit documents, as in the desktop LiteDB Studio. The engine runs inside this page; your file isn't uploaded anywhere.</p>
+                    <DatabaseFilePicker Id="start-db-file" OnPicked="OnStartFilePickedAsync" OnError="ShowErrorAsync" />
+                    <div class="start-row">
+                        <FluentCheckbox @bind-Value="_startReadOnly" Label="Open read-only" />
+                        <FluentSpacer />
+                        <FluentButton Appearance="Appearance.Outline" OnClick="NewDatabaseDialogAsync" IconStart="@(new Icons.Regular.Size16.DocumentAdd())">New database…</FluentButton>
+                        <FluentButton Appearance="Appearance.Outline" OnClick="OpenSampleAsync" IconStart="@(new Icons.Regular.Size16.Beaker())">Try the sample</FluentButton>
+                    </div>
+                    <ul class="facts">
+                        <li>Changes stay in this tab until you <strong>Download</strong> the file. A copy is also kept in this browser's recent list.</li>
+                        <li>Encrypted (password) files can't be opened: browsers don't provide the AES support LiteDB needs.</li>
+                        <li><kbd>F5</kbd> or <kbd>Ctrl</kbd>+<kbd>Enter</kbd> runs a query, <kbd>Ctrl</kbd>+<kbd>Space</kbd> completes names.</li>
+                    </ul>
+                </section>
+
+                <section class="start-recent" aria-labelledby="start-recent-title">
+                    <h2 id="start-recent-title">Recent in this browser</h2>
+                    @if (Workspace.Recent.Count == 0)
+                    {
+                        <p class="empty">Databases you open are listed here, so you can come back to them after closing the tab.</p>
+                    }
+                    else
+                    {
+                        <ul class="recent-list">
+                            @foreach (var entry in Workspace.Recent)
+                            {
+                                var e = entry;
+                                <li>
+                                    <button type="button" class="recent-open" @onclick="() => OpenRecentAsync(e)">
+                                        <FluentIcon Value="@(new Icons.Regular.Size20.Database())" Color="Color.Accent" />
+                                        <span class="recent-text">
+                                            <span class="recent-name">@e.Name</span>
+                                            <span class="recent-meta mono">@ResultFormatter.FormatSize(e.Size) · @e.SavedAtLocal.ToString("g")@(e.ReadOnly ? " · read-only" : "")</span>
+                                        </span>
+                                    </button>
+                                    <FluentButton Appearance="Appearance.Stealth" Title="@($"Remove {e.Name} from this browser")" OnClick="() => RemoveRecentAsync(e)"
+                                                  IconStart="@(new Icons.Regular.Size16.Delete())" />
+                                </li>
+                            }
+                        </ul>
+                    }
+
+                    <div class="recent-settings">
+                        <FluentSwitch Value="@Workspace.LoadLastOnStartup" ValueChanged="@(v => Workspace.SetLoadLastOnStartupAsync(v))"
+                                      Label="Open the last database on startup" />
+                        <div class="start-row">
+                            <FluentNumberField TValue="int" Value="@Workspace.MaxRecentItems" ValueChanged="@(v => Workspace.SetMaxRecentItemsAsync(v))"
+                                               Min="1" Max="50" Label="Keep up to" Style="width: 110px;" />
+                            <FluentSpacer />
+                            <FluentButton Appearance="Appearance.Stealth" Disabled="@(Workspace.Recent.Count == 0)" OnClick="ClearRecentAsync"
+                                          IconStart="@(new Icons.Regular.Size16.Delete())">Clear list</FluentButton>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        }
+        else
+        {
+            <FluentMultiSplitter Orientation="Orientation.Horizontal" Height="100%" Width="100%" BarSize="5">
+                <FluentMultiSplitterPane Size="250px" Min="150px" Max="50%" Collapsible="true" Class="pane-tree">
+                    <DatabaseTree FileName="@Session.FileName" Collections="@_collections" OnSql="AddSqlSnippetAsync" OnCommand="OnTreeCommandAsync" />
+                </FluentMultiSplitterPane>
+                <FluentMultiSplitterPane Class="pane-work">
+                    <FluentMultiSplitter Orientation="Orientation.Vertical" Height="100%" BarSize="5">
+                        <FluentMultiSplitterPane Size="42%" Min="90px" Class="pane-editor">
+                            <div class="query-tabs">
+                                <FluentTabs ActiveTabId="@_activeTabId" ActiveTabIdChanged="OnTabChangedAsync" ShowClose="true" OnTabClose="OnTabCloseAsync"
+                                            Size="TabSize.Small" Class="sql-tabs">
+                                    @foreach (var tab in _tabs)
+                                    {
+                                        <FluentTab Id="@tab.Id" Label="@tab.Title" />
+                                    }
+                                </FluentTabs>
+                                <FluentButton Appearance="Appearance.Stealth" Title="New query tab" OnClick="() => AddTabAsync(string.Empty, null)"
+                                              IconStart="@(new Icons.Regular.Size16.Add())" Class="add-tab" />
+                            </div>
+                            <div class="editor-host">
+                                <StandaloneCodeEditor @ref="_sqlEditor" Id="sql-editor" ConstructionOptions="SqlEditorOptions"
+                                                      OnDidInit="OnSqlEditorInitAsync" OnDidDispose="() => _editorReady = false" OnDidChangeCursorPosition="OnCursorChanged" CssClass="monaco-host" />
+                            </div>
+                        </FluentMultiSplitterPane>
+                        <FluentMultiSplitterPane Min="90px" Class="pane-result">
+                            <div class="result-head">
+                                <FluentTabs ActiveTabId="@(ActiveTab?.View.ToString() ?? nameof(ResultView.Grid))" ActiveTabIdChanged="OnResultViewChanged"
+                                            Size="TabSize.Small" Class="result-tabs">
+                                    <FluentTab Id="@nameof(ResultView.Grid)" Label="Grid" Icon="@(new Icons.Regular.Size16.Table())" />
+                                    <FluentTab Id="@nameof(ResultView.Text)" Label="Text" Icon="@(new Icons.Regular.Size16.Braces())" />
+                                    <FluentTab Id="@nameof(ResultView.Parameters)" Label="Parameters" Icon="@(new Icons.Regular.Size16.Mention())" />
+                                </FluentTabs>
+                                @if (ActiveTab?.Executing == true)
+                                {
+                                    <FluentProgress Class="running" />
+                                }
+                            </div>
+                            <div class="result-body">
+                                @if (ActiveTab is { } t)
+                                {
+                                    @if (t.View == ResultView.Grid)
+                                    {
+                                        <ResultGrid Result="@t.Result" Version="@t.ResultVersion" AllowEdit="@(!Session.ReadOnly)" UpdateCell="UpdateCell" />
+                                    }
+                                    else
+                                    {
+                                        var text = t.View == ResultView.Text ? t.Text : t.ParametersText;
+                                        var language = t.Result?.Exception is not null || (t.View == ResultView.Text && t.Result?.Documents is { Count: 0 }) ? "plaintext" : "json";
+                                        <CodeViewer Id="result-text" Text="@(t.Result is null ? "" : text)" Language="@language" />
+                                    }
+                                }
+                            </div>
+                        </FluentMultiSplitterPane>
+                    </FluentMultiSplitter>
+                </FluentMultiSplitterPane>
+            </FluentMultiSplitter>
+        }
+    </main>
+
+    <footer class="status" role="status" aria-live="polite">
+        @if (Session.IsOpen)
+        {
+            <span class="mono">Ln @_cursorLine, Col @_cursorColumn</span>
+            <span class="status-sep" aria-hidden="true"></span>
+            @if (ActiveTab is { Executing: true })
+            {
+                <span>Running…</span>
+            }
+            else if (ActiveTab?.Result is { } r)
+            {
+                if (r.Exception is not null)
+                {
+                    <span class="status-error">Error</span>
+                }
+                else
+                {
+                    <span>@DocumentCount(r)</span>
+                }
+                <span class="mono">@ResultFormatter.FormatElapsed(r.Elapsed)</span>
+            }
+            <FluentSpacer />
+            @if (Session.InTransaction)
+            {
+                <span class="status-tx">Transaction open</span>
+            }
+            @if (Session.ReadOnly)
+            {
+                <span>Read-only</span>
+            }
+            @if (!string.IsNullOrEmpty(Session.Collation))
+            {
+                <span class="mono" title="Collation">@Session.Collation</span>
+            }
+            <span class="mono">@ResultFormatter.FormatSize(Session.Size)</span>
+        }
+        else
+        {
+            <span>No database open</span>
+        }
+    </footer>
+</div>
+
+<InputFile id="sql-file" class="visually-hidden" accept=".sql,.txt" OnChange="OnSqlFileChosenAsync" tabindex="-1" aria-hidden="true" />
+<InputFile id="json-file" class="visually-hidden" accept=".json" OnChange="OnJsonFileChosenAsync" tabindex="-1" aria-hidden="true" />

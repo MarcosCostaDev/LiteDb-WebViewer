@@ -1,0 +1,76 @@
+@* Drop zone + browse button for a LiteDB data file. The file is read into memory; nothing is uploaded. *@
+
+<FluentInputFile Id="@Id"
+                 Mode="InputFileMode.Stream"
+                 Multiple="false"
+                 MaximumFileSize="@MaxFileSize"
+                 DragDropZoneVisible="true"
+                 OnInputFileChange="OnChangeAsync"
+                 Class="@($"db-drop {(Compact ? "compact" : "")}")"
+                 Style="width: 100%;">
+    <ChildContent>
+        <label for="@Id" class="drop-label">
+            @if (_reading)
+            {
+                <FluentProgressRing Width="28px" />
+                <span class="drop-title">Reading @_readingName…</span>
+            }
+            else
+            {
+                <FluentIcon Value="@(new Icons.Regular.Size32.Database())" Color="Color.Accent" />
+                <span class="drop-title">Drop a LiteDB file here, or <span class="drop-link">browse</span></span>
+                <span class="drop-hint">.db files from LiteDB v5. The file is read by this page and never leaves your computer.</span>
+            }
+        </label>
+    </ChildContent>
+</FluentInputFile>
+
+@code {
+    private const long MaxFileSize = 1024L * 1024 * 1024;
+
+    private bool _reading;
+    private string _readingName = "";
+
+    /// <summary>Gets or sets the input id (unique per page).</summary>
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+
+    /// <summary>Gets or sets whether to render the smaller variant (inside a dialog).</summary>
+    [Parameter] public bool Compact { get; set; }
+
+    /// <summary>Raised with the file name and bytes.</summary>
+    [Parameter] public EventCallback<PickedFile> OnPicked { get; set; }
+
+    /// <summary>Raised when the file cannot be read.</summary>
+    [Parameter] public EventCallback<string> OnError { get; set; }
+
+    private async Task OnChangeAsync(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+
+        if (file.Size > MaxFileSize)
+        {
+            await OnError.InvokeAsync($"\"{file.Name}\" is {ResultFormatter.FormatSize(file.Size)}. The browser studio opens files up to {ResultFormatter.FormatSize(MaxFileSize)}.");
+            return;
+        }
+
+        _reading = true;
+        _readingName = file.Name;
+        StateHasChanged();
+
+        try
+        {
+            await using var stream = file.OpenReadStream(MaxFileSize);
+            using var buffer = new MemoryStream((int)file.Size);
+            await stream.CopyToAsync(buffer);
+            await OnPicked.InvokeAsync(new PickedFile(file.Name, buffer.ToArray()));
+        }
+        catch (Exception ex)
+        {
+            await OnError.InvokeAsync($"\"{file.Name}\" could not be read: {ex.Message}");
+        }
+        finally
+        {
+            _reading = false;
+        }
+    }
+}

@@ -1,0 +1,29 @@
+@implements IDialogContentComponent<OpenDatabaseRequest>
+
+<FluentDialogBody>
+    <div class="open-dialog">
+        <DatabaseFilePicker Id="dialog-db-file" Compact="true" OnPicked="OnPickedAsync" OnError="e => _error = e" />
+        <FluentCheckbox @bind-Value="Content.ReadOnly" Label="Open read-only" />
+        <p class="note">Without read-only, changes stay in this page until you download the file. A copy is kept in this browser's recent list.</p>
+        @if (_error is not null)
+        {
+            <FluentMessageBar Intent="MessageIntent.Error" AllowDismiss="false">@_error</FluentMessageBar>
+        }
+    </div>
+</FluentDialogBody>
+
+@code {
+    private string? _error;
+
+    /// <inheritdoc />
+    [Parameter] public OpenDatabaseRequest Content { get; set; } = default!;
+
+    /// <summary>Gets or sets the hosting dialog.</summary>
+    [CascadingParameter] public FluentDialog Dialog { get; set; } = default!;
+
+    private async Task OnPickedAsync(PickedFile file)
+    {
+        Content.File = file;
+        await Dialog.CloseAsync(Content);
+    }
+}

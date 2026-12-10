@@ -1,0 +1,27 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject ThemeState Theme
+
+@Body
+
+@* Required providers for the dialog, toast, tooltip, keycode and menu services (FluentMenuButton needs the menu provider). *@
+<FluentToastProvider Position="ToastPosition.BottomRight" Timeout="6000" />
+<FluentDialogProvider />
+<FluentMessageBarProvider />
+<FluentTooltipProvider />
+<FluentKeyCodeProvider />
+<FluentMenuProvider />
+
+<FluentDesignTheme Mode="@Theme.Mode"
+                   ModeChanged="@(m => Theme.SetMode(m))"
+                   CustomColor="#0E7C74"
+                   StorageName="litedb-studio-theme"
+                   OnLuminanceChanged="@(e => Theme.SetIsDark(e.IsDark))" />
+
+@code {
+    protected override void OnInitialized() => Theme.Changed += OnThemeChanged;
+
+    private void OnThemeChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Theme.Changed -= OnThemeChanged;
+}
