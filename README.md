@@ -46,7 +46,7 @@ dotnet publish src/LiteDb.WebViewer -c Release -o artifacts/publish
 2. Open **Settings → Pages**. Under **Build and deployment → Source**, choose **GitHub Actions**.
 3. Push to `main`, or run the workflow from the **Actions** tab.
 
-The workflow changes `<base href>` to `/<repo>/`, or to `/` for a `<user>.github.io` repository. It also copies `index.html` to `404.html` and adds `.nojekyll`, so the `_framework` folder gets served.
+The workflow sets `<base href>` to `/LiteDb-WebStudio/` for the published site at `https://marcoscostadev.github.io/LiteDb-WebStudio/`. It also copies `index.html` to `404.html` and adds `.nojekyll`, so the `_framework` folder gets served.
 
 ## Stack
 

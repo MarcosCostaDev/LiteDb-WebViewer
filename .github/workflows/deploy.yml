@@ -35,11 +35,8 @@ jobs:
         shell: bash
         run: |
           site="$PUBLISH_DIR/wwwroot"
-          repo="${GITHUB_REPOSITORY#*/}"
-          owner="${GITHUB_REPOSITORY_OWNER}"
-          # User/organization sites (<owner>.github.io) are served from the root;
-          # project sites are served from /<repo>/.
-          if [ "${repo,,}" = "${owner,,}.github.io" ]; then base="/"; else base="/${repo}/"; fi
+          # This site is published at https://marcoscostadev.github.io/LiteDb-WebStudio/.
+          base="/LiteDb-WebStudio/"
           echo "Using base href $base"
           sed -i "s|<base href=\"/\" */>|<base href=\"$base\" />|" "$site/index.html"
           grep -q "<base href=\"$base\"" "$site/index.html"
